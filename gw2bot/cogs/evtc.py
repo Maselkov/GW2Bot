@@ -375,8 +375,11 @@ class Evtc(GW2Cog):
             await self.db.encounters.insert_one(doc)
         embed.timestamp = date
         embed.set_footer(text=t(N_("Recorded at")), icon_url=self.bot.user.display_avatar.url)
-        if boss:
-            embed.set_author(name=data["fightName"], icon_url=boss["icon"])
+        # The log's own icon for bosses gamedata.json doesn't know yet
+        icon = boss["icon"] if boss else data.get("icon") or data.get("fightIcon")
+        name = data.get("fightName") or data.get("name")
+        if icon and name:
+            embed.set_author(name=name, icon_url=icon)
         return embed
 
     @app_commands.command(name="evtc")
