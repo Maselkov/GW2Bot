@@ -76,6 +76,21 @@ async def test_report_embed(gamedata):
     assert "> **BUFFS**" in values
 
 
+async def test_report_embed_for_mount_balrior(gamedata):
+    # Decima's challenge mode logs have their own trigger id
+    for trigger_id, name in [(26725, "Greer, the Blightbringer"), (26774, "Decima, the Stormsinger"),
+                             (26867, "Decima, the Stormsinger"), (26712, "Ura, the Steamshrieker")]:
+        data = {**report(), "triggerID": trigger_id, "fightName": name}
+        [(_, embed)], _, _ = await subject.upload_logs([subject.log_file()], dps_report(data))
+        assert embed["author"] == {"name": name, "icon_url": gamedata["bosses"][str(trigger_id)]["icon"]}
+
+
+async def test_report_embed_uses_the_logs_icon_for_unknown_bosses():
+    data = {**report(), "triggerID": 99999, "fightName": "New Boss", "fightIcon": "https://render/new-boss.png"}
+    [(_, embed)], _, _ = await subject.upload_logs([subject.log_file()], dps_report(data))
+    assert embed["author"] == {"name": "New Boss", "icon_url": "https://render/new-boss.png"}
+
+
 async def test_report_saves_the_encounter_once():
     _, db, _ = await subject.upload_logs([subject.log_file()], dps_report())
     [doc] = db.encounters.docs

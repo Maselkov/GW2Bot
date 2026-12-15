@@ -270,6 +270,30 @@ async def test_bosses_link_logs_from_this_week():
     )
 
 
+async def test_bosses_link_mount_balrior_logs():
+    raids = [{"id": "mount_balrior", "wings": [{"id": "mount_balrior", "events": [
+        {"id": "camp", "type": "Checkpoint"}, {"id": "greer", "type": "Boss"},
+        {"id": "decima", "type": "Boss"}, {"id": "ura", "type": "Boss"},
+    ]}]}]
+    db = subject.gw2_db()
+    db.encounters = subject.MemoryCollection([
+        encounter(26725, datetime.datetime(2024, 3, 5, 20), True, "https://dps.report/greer"),
+        # Decima's challenge mode
+        encounter(26867, datetime.datetime(2024, 3, 5, 20, 10), True, "https://dps.report/decima"),
+        encounter(26712, datetime.datetime(2024, 3, 5, 20, 20), True, "https://dps.report/ura"),
+    ])
+    embed, _ = await subject.account_command(
+        "bosses", [(200, ["camp", "greer", "decima", "ura"]), (200, BOSSES_ACCOUNT)],
+        permissions=("account", "progression"), raids=raids, now=WEDNESDAY, db=db,
+    )
+    assert fields(embed)[0][1].split("\n") == [
+        "> :white_check_mark:Camp",
+        "> :white_check_mark:[Greer](https://dps.report/greer)",
+        "> :white_check_mark:[Decima](https://dps.report/decima)",
+        "> :white_check_mark:[Ura](https://dps.report/ura)",
+    ]
+
+
 async def test_bosses_with_everything_done():
     killed = [e["id"] for wing in RAIDS[0]["wings"] for e in wing["events"]]
     embed, _ = await subject.account_command(

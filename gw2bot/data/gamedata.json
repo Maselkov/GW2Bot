@@ -2088,6 +2088,26 @@
       "name": "Qadim the Peerless",
       "api_name": "qadim_the_peerless"
     },
+    "26725": {
+      "icon": "https://i.imgur.com/19lr7VM.png",
+      "name": "Greer, the Blightbringer",
+      "api_name": "greer"
+    },
+    "26774": {
+      "icon": "https://i.imgur.com/EJJRx02.png",
+      "name": "Decima, the Stormsinger",
+      "api_name": "decima"
+    },
+    "26867": {
+      "icon": "https://i.imgur.com/EJJRx02.png",
+      "name": "Decima, the Stormsinger",
+      "api_name": "decima"
+    },
+    "26712": {
+      "icon": "https://i.imgur.com/hUdfF7h.png",
+      "name": "Ura, the Steamshrieker",
+      "api_name": "ura"
+    },
     "17021": {
       "icon": "https://i.imgur.com/szBjyva.png",
       "name": "MAMA"
