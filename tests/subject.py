@@ -400,6 +400,7 @@ class SettingsCommands:
     def __init__(self):
         self.guilds = MemorySettings()
         self.channels = MemorySettings()
+        self.users = MemorySettings()
         self.start()
 
     def start(self):
@@ -414,7 +415,7 @@ class SettingsCommands:
 
         bot = MagicMock()
         bot.catalog = Catalog.load()
-        bot.data.users = MemorySettings()
+        bot.data.users = self.users
         bot.data.guilds = self.guilds
         bot.data.channels = self.channels
         self.cog = Server(bot)
@@ -429,6 +430,55 @@ class SettingsCommands:
     def previews_disabled(self):
         """Servers whose chat link previews are off, as the previews see it."""
         return self.previews.previews_disabled
+
+    async def set_own_previews(self, enabled, *, user_id=1, in_guild=True, locale=None):
+        """Run /preview_chat_links as a user. Returns (the reply, whether
+        only they see it)."""
+        from unittest.mock import AsyncMock
+
+        import discord
+
+        interaction = MagicMock(locale=locale or discord.Locale.american_english)
+        interaction.user.id = user_id
+        if not in_guild:
+            interaction.guild = interaction.guild_id = None
+        interaction.response.send_message = AsyncMock()
+        await type(self.previews).preview_chat_links.callback(self.previews, interaction, enabled=enabled)
+        call = interaction.response.send_message.await_args
+        return call.args[0], call.kwargs.get("ephemeral", False)
+
+    async def previews_link(self, *, user_id=1, in_guild=True):
+        """Whether a chat link the user posts (in server 10 or a DM) is
+        previewed. Asserts that a message without a preview never had its
+        text read, and that settings aren't read to decide."""
+        from unittest.mock import AsyncMock, PropertyMock
+
+        self.previews.db = gw2_db(items=[{"_id": 1, "name": "Item", "icon": "https://render/item.png",
+                                          "rarity": "Basic", "details": {}}])
+        self.previews.get_wiki_url = AsyncMock(return_value=None)
+        bot = self.previews.bot
+        bot.gamedata = {"items": {"rarity_colors": {"Basic": "0xffffff"}}}
+        bot.data.statistics.update_one = AsyncMock()
+        # Each MagicMock has its own class, so the property is this message's
+        message = MagicMock()
+        content = PropertyMock(return_value=chat_code(1))
+        type(message).content = content
+        message.author.id = user_id
+        message.author.bot = False
+        if in_guild:
+            message.guild.id = 10
+            message.guild.preferred_locale = None
+        else:
+            message.guild = None
+        message.channel.send = AsyncMock()
+        self.users.reads.clear()
+        self.guilds.reads.clear()
+        await type(self.previews).find_chatcodes(self.previews, message)
+        sent = bool(message.channel.send.await_count)
+        if not sent:
+            assert not content.called
+            assert not self.users.reads and not self.guilds.reads
+        return sent
 
     async def run(self, command, guild_id=10, **options):
         """The reply to running `command` (a method name) in a guild."""
