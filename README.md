@@ -88,7 +88,7 @@ gw2bot/
     account.py, characters.py, guildsync.py, ...
   gw2api/                  the GW2 API client (retries, rate limits, errors)
   db/                      MongoDB: settings repositories, indexes, the Toothy migration
-  keys.py, emojis.py, errors.py, builds.py, gamedata.py
+  keys.py, emojis.py, errors.py, builds.py, maps.py, gamedata.py
                            services the cogs share: users' API keys, emojis,
                            API error messages, build templates, game data
   i18n.py                  languages, translation catalogs, the slash command translator

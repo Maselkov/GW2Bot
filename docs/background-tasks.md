@@ -149,6 +149,11 @@ servers' through `set_previews_enabled()`; `/preview_chat_links` (in `ChatLinks`
   - **Supported links:** items (with skin and upgrades), map links (POIs), skills, traits, recipes, wardrobe
     skins, outfits and build templates (rendered image). Coins, NPC text, PvP games, users and WvW objectives are
     ignored.
+  - **Map links** show the map around the POI, with the POI marked, put together from the game's tile service
+    (`gw2bot/maps.py`), at its closest zoom: the others show most areas as unexplored. A POI on a floor without
+    tiles uses floor 1's. Without any tiles, without the Attach Files permission, or if the tile service fails
+    (logged as a warning), the preview is sent without the map. The 100 most recently used maps are kept in memory
+    for a day.
   - **The reply** quotes the message when the bot can read history. Its footer explains how users and
     (in servers) admins opt out.
   - **Counting:** increments `statistics.link_previews.<type>` for every link, even ignored or failed ones.
@@ -161,8 +166,8 @@ servers' through `set_previews_enabled()`; `/preview_chat_links` (in `ChatLinks`
   - A map link whose POI isn't cached shows nothing (the error is logged).
 - **Tests.**
   - Existing: the opt-out command and its restart cache (`test_settings_commands.py`), skill and trait embeds
-    (`test_skills.py`), build images (`test_rendering.py`), and a preview per link type, opt-outs, bots, invalid
-    links and uncached data (`test_chat_links.py`).
+    (`test_skills.py`), build images (`test_rendering.py`), and a preview per link type, map snippets, opt-outs, bots,
+    invalid links and uncached data (`test_chat_links.py`).
   - To write: a build template link end to end.
 
 ## News
