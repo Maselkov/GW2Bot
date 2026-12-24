@@ -109,6 +109,7 @@ class FakeImageSession:
 class _ImageResponse:
     def __init__(self, body):
         self.body = body
+        self.status = 404 if body is None else 200
 
     def raise_for_status(self):
         if self.body is None:

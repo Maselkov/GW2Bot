@@ -1,5 +1,6 @@
 """Chat link previews: posting a [&...] link shows what it is."""
 import base64
+import io
 import logging
 import re
 import struct
@@ -13,6 +14,7 @@ from gw2bot.utils.wiki import page_url
 
 from ..gamedata import CRAFTING
 from ..i18n import N_, localized
+from ..maps import MapSnippets
 from .base import GW2Cog
 from .skills import skill_embed
 
@@ -40,7 +42,6 @@ POI_TYPES = {
     "vista": N_("Vista"),
     "unlock": N_("Unlock"),
 }
-TILESERVICE_BASE_URL = "https://tiles.guildwars2.com/"
 
 
 class ChatLinks(GW2Cog):
@@ -52,6 +53,7 @@ class ChatLinks(GW2Cog):
         self.previews_disabled = set()
         # Users who turned previews of their messages off (/preview_chat_links)
         self.opted_out_users = set()
+        self.map_snippets = MapSnippets()
 
     async def cog_load(self):
         async for doc in self.bot.data.guilds.find({"link_preview_disabled": True}):
@@ -84,6 +86,16 @@ class ChatLinks(GW2Cog):
         """The wiki page for a cached document's name, in `lang`'s wiki if
         it has one."""
         return await page_url(self.bot.session, localized(doc, lang), lang, english_name=doc["name"])
+
+    async def get_map_snippet(self, poi_doc):
+        """The map around a point of interest, or None: the preview is
+        useful without it."""
+        try:
+            snippet = await self.map_snippets.get(self.bot.session, poi_doc)
+        except Exception:
+            self.log.warning("No map for point of interest %s", poi_doc["_id"], exc_info=True)
+            return None
+        return discord.File(io.BytesIO(snippet), "map.jpg") if snippet else None
 
     @commands.Cog.listener("on_message")
     async def find_chatcodes(self, message: discord.Message):
@@ -211,26 +223,20 @@ class ChatLinks(GW2Cog):
                     data = struct.unpack("<I", data[1:])
                     poi_id = data[0]
                     poi_doc = await self.db.pois.find_one({"_id": poi_id})
-                    # continent_id = poi_doc["continent_id"]
-                    # floor = poi_doc["floor"]
-                    # x, y = [int(i) for i in poi_doc["coord"]]
-                    # tile_url = TILESERVICE_BASE_URL + f"{continent_id}/{floor}/3/{x}/{y}.jpg"
-                    # async with self.session.get(tile_url) as r:
-                    #     image = io.BytesIO(await r.read())
-                    # image.seek(0)
-                    # print(tile_url)
-                    # file = discord.File(image, "tile.jpg")
-                    # embed.set_image(url=f"attachment://{file.filename}")
-                    # await message.channel.send(file=file)
-                    # API SUCKS
                     # TODO More detail
                     poi_type = POI_TYPES.get(poi_doc["type"], poi_doc["type"].title())
                     emoji = self.get_emoji(message, poi_type)
                     embed.add_field(
                         name=emoji + t(poi_type), value=localized(poi_doc, lang) or t(N_("Unnamed"))
                     )
+                    kwargs = {}
+                    if message.channel.permissions_for(me).attach_files:
+                        file = await self.get_map_snippet(poi_doc)
+                        if file:
+                            embed.set_image(url=f"attachment://{file.filename}")
+                            kwargs["file"] = file
                     return await message.channel.send(
-                        embed=embed, reference=reference, mention_author=False
+                        embed=embed, reference=reference, mention_author=False, **kwargs
                     )
                 case "PvP Game":
                     # Can't do much here

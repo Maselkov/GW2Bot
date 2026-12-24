@@ -1,5 +1,8 @@
 """Chat link previews: posting a [&...] link shows what it is."""
+import io
+
 import pytest
+from PIL import Image
 
 import subject
 
@@ -16,7 +19,8 @@ FORCE = {"_id": 24615, "name": "Superior Sigil of Force", "icon": "https://rende
          "details": {"suffix": "of Force"}}
 DUSK = {"_id": 3709, "name": "Dusk", "icon": "https://render/dusk.png"}
 OUTFIT = {"_id": 15, "name": "Ghostly Outfit", "icon": "https://render/ghostly.png"}
-WAYPOINT = {"_id": 1234, "type": "waypoint", "name": "Lion's Arch Waypoint"}
+WAYPOINT = {"_id": 1234, "type": "waypoint", "name": "Lion's Arch Waypoint",
+            "continent_id": 1, "floor": 3, "coord": [1200.4, 1000]}
 RECIPE = {"_id": 7, "output_item_id": 46762, "output_item_count": 1, "disciplines": ["Weaponsmith"],
           "ingredients": [{"item_id": 19721, "count": 250}]}
 SKILL = {"_id": 5501, "name": "Meteor Shower", "icon": "https://render/meteor.png", "slot": "Weapon_5",
@@ -70,6 +74,62 @@ async def test_map_link():
     assert embed["title"] == "Map link"
     assert fields(embed) == [("Waypoint", "Lion's Arch Waypoint")]
     assert counted == [{"map_link": 1}]
+
+
+# WAYPOINT is on tile 4, 3
+def tile_url(x, y, floor=3):
+    return f"https://tiles.guildwars2.com/1/{floor}/7/{x}/{y}.jpg"
+
+
+def tile(color):
+    output = io.BytesIO()
+    Image.new("RGB", (256, 256), color).save(output, "png")
+    return output.getvalue()
+
+
+async def map_preview(tiles, **options):
+    """Returns (embed, the map sent or None)."""
+    files = []
+    embed, counted = await preview(subject.link(4, 1234), tiles=tiles, files=files, **{"can_attach": True, **options})
+    assert fields(embed) == [("Waypoint", "Lion's Arch Waypoint")]
+    assert counted == [{"map_link": 1}]
+    if not files:
+        assert "image" not in embed
+        return embed, None
+    assert embed["image"]["url"] == "attachment://" + files[0].filename
+    return embed, Image.open(files[0].fp).convert("RGB")
+
+
+def near(pixel, color):
+    return all(abs(a - b) < 40 for a, b in zip(pixel, color))
+
+
+async def test_map_link_shows_the_map():
+    # The rest of the tiles are missing: left black
+    _, image = await map_preview({tile_url(4, 3): tile("blue"), tile_url(3, 3): tile("lime")})
+    assert image.size == (1024, 640)
+    # The snippet starts at (688, 680), so tile 4 at x = 336 and row 4 at y = 344
+    assert near(image.getpixel((300, 200)), (0, 255, 0))
+    assert near(image.getpixel((370, 200)), (0, 0, 255))
+    assert near(image.getpixel((370, 380)), (0, 0, 0))
+    # The marker
+    assert near(image.getpixel((512, 320)), (224, 32, 32))
+
+
+async def test_map_of_a_floor_without_tiles():
+    _, image = await map_preview({tile_url(4, 3, floor=1): tile("blue")})
+    assert near(image.getpixel((370, 200)), (0, 0, 255))
+
+
+async def test_map_link_without_a_map(caplog):
+    # No tiles there
+    assert (await map_preview({}))[1] is None
+    assert not caplog.records
+    # The bot can't attach files
+    assert (await map_preview({tile_url(4, 3): tile("blue")}, can_attach=False))[1] is None
+    # The tile service is down
+    assert (await map_preview(subject.FakeSession(TimeoutError())))[1] is None
+    assert "No map for point of interest 1234" in caplog.text
 
 
 async def test_skill_and_trait():

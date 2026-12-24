@@ -1296,16 +1296,20 @@ def link(header, *values):
 
 
 async def post_chat_link(content, *, db=None, in_guild=True, opted_out=False, author_is_bot=False, pages=(),
-                         can_use_emojis=False, server_language=None):
+                         can_use_emojis=False, server_language=None, can_attach=False, tiles=None, files=None):
     """Post a message with `content` where the chat link previewer sees it.
     `db` is the game data cache (see gw2_db); `server_language` the
-    server's /server language. Returns (previews sent as (embed dict,
+    server's /server language. With `can_attach`, map tiles are served from
+    `tiles` ({url: bytes}, or a session) and the files sent are added to the
+    list `files`. Returns (previews sent as (embed dict,
     replied to the message), link_previews counts added)."""
     from unittest.mock import AsyncMock
 
     from gw2bot.cogs.chatlinks import ChatLinks
 
     session = FakeSession((500, {}), pages=pages)
+    if tiles is not None:
+        session = FakeImageSession(tiles) if isinstance(tiles, dict) else tiles
     cog = ChatLinks(fake_bot(session))
     if server_language:
         cog.bot.data.guilds = MemorySettings({10: {"language": server_language}})
@@ -1324,10 +1328,13 @@ async def post_chat_link(content, *, db=None, in_guild=True, opted_out=False, au
     permissions = message.channel.permissions_for.return_value
     permissions.read_message_history = True
     permissions.external_emojis = can_use_emojis
+    permissions.attach_files = can_attach
     message.channel.send = AsyncMock()
     await type(cog).find_chatcodes(cog, message)
     sent = [(call.kwargs["embed"].to_dict(), call.kwargs.get("reference") is message)
             for call in message.channel.send.await_args_list]
+    if files is not None:
+        files.extend(call.kwargs["file"] for call in message.channel.send.await_args_list if "file" in call.kwargs)
     counted = [call.args[1]["$inc"] for call in cog.bot.data.statistics.update_one.await_args_list]
     return sent, counted
 
