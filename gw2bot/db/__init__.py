@@ -7,7 +7,7 @@ CONFIG_ID = "GuildWars2"
 
 # Queries that run in loops or lookups over every user or guild
 INDEXES = {
-    "users": ["key.account_name", "keys.account_name", "event_reminders", "gemtrack"],
+    "users": ["key.account_name", "keys.account_name", "event_reminders", "gemtrack", "link_preview_disabled"],
     "guilds": [
         "key_sync.enabled",
         "guildsync.enabled",

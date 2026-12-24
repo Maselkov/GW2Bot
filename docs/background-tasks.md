@@ -136,16 +136,21 @@ behaviour: delete (default) / edit), in the `Notifiers` cog. *Fixed:* `enabled:F
 ## Chat link previews
 
 **Moved** to `gw2bot/cogs/chatlinks.py` (`ChatLinks`): `find_chatcodes` (an `on_message` listener) and the
-opt-out set, loaded in `cog_load`. `/server preview_chat_links` (in `Server`) updates it through
-`set_previews_enabled()`.
+opt-out sets (servers and users), loaded in `cog_load`. `/server preview_chat_links` (in `Server`) updates the
+servers' through `set_previews_enabled()`; `/preview_chat_links` (in `ChatLinks`) updates the users'.
 
-- **Trigger.** Any message containing a chat link (`[&...]`), from a human, in a server that hasn't opted out.
-  Opt-outs are cached in memory, loaded at startup from `link_preview_disabled`.
+- **Trigger.** Any message containing a chat link (`[&...]`), from a human who hasn't opted out, in DMs or in a
+  server that hasn't opted out. Opt-outs are cached in memory, loaded at startup from `link_preview_disabled` on the
+  guild and user documents.
+- **Opting out.** Admins turn previews off for a server with `/server preview_chat_links`; anyone turns them off for
+  their own messages, in every server and in DMs, with `/preview_chat_links`. The two are independent: previews show
+  only if neither is off. An opted-out user's message is skipped before its text is read.
 - **Behaviour.**
   - **Supported links:** items (with skin and upgrades), map links (POIs), skills, traits, recipes, wardrobe
     skins, outfits and build templates (rendered image). Coins, NPC text, PvP games, users and WvW objectives are
     ignored.
-  - **The reply** quotes the message when the bot can read history. Its footer explains how admins opt out.
+  - **The reply** quotes the message when the bot can read history. Its footer explains how users and
+    (in servers) admins opt out.
   - **Counting:** increments `statistics.link_previews.<type>` for every link, even ignored or failed ones.
 - **Errors.** Logged with `log.exception`.
 - **Known issues.**

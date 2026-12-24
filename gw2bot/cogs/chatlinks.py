@@ -5,6 +5,7 @@ import re
 import struct
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 from gw2bot.builds import Build
@@ -49,16 +50,35 @@ class ChatLinks(GW2Cog):
         self.log = logging.getLogger(__name__)
         # Servers that turned previews off (/server preview_chat_links)
         self.previews_disabled = set()
+        # Users who turned previews of their messages off (/preview_chat_links)
+        self.opted_out_users = set()
 
     async def cog_load(self):
         async for doc in self.bot.data.guilds.find({"link_preview_disabled": True}):
             self.previews_disabled.add(doc["_id"])
+        async for doc in self.bot.data.users.find({"link_preview_disabled": True}):
+            self.opted_out_users.add(doc["_id"])
 
     def set_previews_enabled(self, guild_id, enabled):
         if enabled:
             self.previews_disabled.discard(guild_id)
         else:
             self.previews_disabled.add(guild_id)
+
+    @app_commands.command(name="preview_chat_links")
+    @app_commands.describe(enabled="Whether the bot previews the chat links you post")
+    async def preview_chat_links(self, interaction: discord.Interaction, enabled: bool):
+        """Enable or disable previews of GW2 chat links in your own messages"""
+        user_id = interaction.user.id
+        if enabled:
+            await self.bot.data.users.update(user_id, {"link_preview_disabled": ""}, op="unset")
+            self.opted_out_users.discard(user_id)
+            text = N_("The bot now previews the chat links you post, except in servers that turned previews off.")
+        else:
+            await self.bot.data.users.update(user_id, {"link_preview_disabled": True})
+            self.opted_out_users.add(user_id)
+            text = N_("The bot no longer looks for chat links in your messages, in any server or in DMs.")
+        await interaction.response.send_message(self.t(await self.lang(interaction), text), ephemeral=True)
 
     async def get_wiki_url(self, doc, lang):
         """The wiki page for a cached document's name, in `lang`'s wiki if
@@ -70,9 +90,10 @@ class ChatLinks(GW2Cog):
         if message.guild:
             if message.guild.id in self.previews_disabled:
                 return
-        if not message.content:
+        # Before the message's text is read: opted-out users' isn't looked at
+        if message.author.bot or message.author.id in self.opted_out_users:
             return
-        if message.author.bot:
+        if not message.content:
             return
         match = re.search(CHATCODE_REGEX, message.content)
         if not match:
@@ -100,16 +121,13 @@ class ChatLinks(GW2Cog):
                 name=message.author.display_name,
                 icon_url=message.author.display_avatar.url,
             )
+            footer = t(N_("Use /preview_chat_links to turn off previews of your own messages"))
             if message.guild:
-                embed.set_footer(
-                    text=t(N_(
-                        "Server admins can opt out of chat link "
-                        'previewing by using the "/server preview_chat_links" command'
-                    )),
-                    icon_url=self.bot.user.display_avatar.url,
-                )
-            else:
-                embed.set_footer(icon_url=self.bot.user.display_avatar.url)
+                footer += "\n" + t(N_(
+                    "Server admins can opt out of chat link "
+                    'previewing by using the "/server preview_chat_links" command'
+                ))
+            embed.set_footer(text=footer, icon_url=self.bot.user.display_avatar.url)
             embed.description = t(N_("Chat link preview"))
             reference = None
             if message.guild:

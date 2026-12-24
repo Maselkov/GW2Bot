@@ -4,7 +4,8 @@ import pytest
 import subject
 
 WIKI = "https://wiki.guildwars2.com/wiki/"
-OPT_OUT = 'Server admins can opt out of chat link previewing by using the "/server preview_chat_links" command'
+USER_OPT_OUT = "Use /preview_chat_links to turn off previews of your own messages"
+OPT_OUT = USER_OPT_OUT + '\nServer admins can opt out of chat link previewing by using the "/server preview_chat_links" command'
 
 # Cached game data
 TWILIGHT = {"_id": 46762, "name": "Twilight", "icon": "https://render/twilight.png", "rarity": "Legendary",
@@ -95,7 +96,10 @@ async def test_wardrobe_and_outfit():
 
 async def test_in_dms():
     embed, _ = await preview(subject.chat_code(19721, 1), in_guild=False)
-    assert embed["footer"] == {"icon_url": "https://cdn/bot.png"}
+    assert embed["footer"] == {"text": USER_OPT_OUT, "icon_url": "https://cdn/bot.png"}
+    # Skills and traits have an embed of their own
+    embed, _ = await preview(subject.link(6, 5501), in_guild=False)
+    assert embed["footer"] == {"text": USER_OPT_OUT, "icon_url": "https://cdn/bot.png"}
 
 
 # --- In the server's language ----------------------------------------------------------------

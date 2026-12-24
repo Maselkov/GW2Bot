@@ -1,4 +1,7 @@
-"""Server and channel settings commands."""
+"""Server, channel and user settings commands."""
+import pytest
+from discord import Locale
+
 import subject
 
 
@@ -17,6 +20,71 @@ async def test_disabled_chat_link_previews_survive_a_restart():
     commands.start()
     await commands.load()
     assert commands.previews_disabled() == {10}
+
+
+@pytest.mark.parametrize("in_guild", [True, False], ids=["server", "dm"])
+async def test_users_opt_out_of_chat_link_previews_and_back_in(in_guild):
+    commands = subject.SettingsCommands()
+    assert await commands.previews_link() and await commands.previews_link(in_guild=False)
+    # Wherever the command is run, it applies in servers and DMs
+    assert await commands.set_own_previews(False, in_guild=in_guild) == (
+        "The bot no longer looks for chat links in your messages, in any server or in DMs.", True)
+    assert not await commands.previews_link()
+    assert not await commands.previews_link(in_guild=False)
+    # Others' messages are still previewed
+    assert await commands.previews_link(user_id=2)
+    assert await commands.previews_link(user_id=2, in_guild=False)
+    assert await commands.set_own_previews(True, in_guild=in_guild) == (
+        "The bot now previews the chat links you post, except in servers that turned previews off.", True)
+    assert await commands.previews_link()
+    assert await commands.previews_link(in_guild=False)
+
+
+async def test_users_chat_link_preview_choice_survives_a_restart():
+    commands = subject.SettingsCommands()
+    await commands.set_own_previews(False)
+    await commands.set_own_previews(False, user_id=2)
+    await commands.set_own_previews(True, user_id=2)
+    commands.start()
+    await commands.load()
+    assert not await commands.previews_link()
+    assert not await commands.previews_link(in_guild=False)
+    assert await commands.previews_link(user_id=2)
+    # Opting back in is remembered too
+    await commands.set_own_previews(True)
+    commands.start()
+    await commands.load()
+    assert await commands.previews_link()
+
+
+async def test_chat_link_preview_opt_out_keeps_the_users_other_settings():
+    commands = subject.SettingsCommands()
+    await commands.users.update(1, {"language": "de"})
+    await commands.set_own_previews(False)
+    assert (await commands.users.get(1))["language"] == "de"
+    await commands.set_own_previews(True)
+    assert await commands.users.get(1) == {"_id": 1, "language": "de"}
+
+
+async def test_server_and_user_chat_link_preview_switches_are_independent():
+    commands = subject.SettingsCommands()
+    await commands.run("previewchatlinks", enabled=False)
+    # Opting (back) in doesn't override the server
+    await commands.set_own_previews(True)
+    assert not await commands.previews_link()
+    assert await commands.previews_link(in_guild=False)
+    # Nor does the server turning previews on override the user
+    await commands.set_own_previews(False)
+    await commands.run("previewchatlinks", enabled=True)
+    assert not await commands.previews_link()
+    assert await commands.previews_link(user_id=2)
+
+
+async def test_chat_link_preview_opt_out_is_confirmed_in_the_users_language():
+    commands = subject.SettingsCommands()
+    reply, _ = await commands.set_own_previews(False, locale=Locale.german)
+    assert reply == (
+        "Der Bot sucht in Euren Nachrichten nicht mehr nach Chatcodes, weder auf Servern noch in Direktnachrichten.")
 
 
 async def test_force_account_names_already_enabled():
